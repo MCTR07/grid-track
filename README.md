@@ -1,4 +1,4 @@
-# GRID / TRACK v0.2
+# GRID / TRACK v0.3
 
 Private, Nothing-inspired productivity dashboard. Python 3.10+ with Tkinter. Run python app.py or double-click start-windows.bat. Git on PATH for optional commit metrics.
 
@@ -12,3 +12,11 @@ Automatic tracking is Windows-only, only runs while the app is open, and is not 
 
 ## Tests
 python -m unittest -v. New tests cover sampler timing, idle/disabled behavior, totals and CSV escaping. Windows foreground API has not been tested on a native Windows system.
+
+## v0.3 — Focus analytics
+- Set focus duration from 1 to 240 minutes (default 25), and a daily manual coding/focus goal from 1 to 1440 minutes (default 120).
+- Daily goal progress and current consecutive active days (bounded by the rolling seven-day data window). App usage never contributes to coding goals.
+- Seven-day project report: manual time, focus time (included in manual time), session count, ranked by time.
+- Goal and duration inputs reset at restart; sessions remain in local SQLite. Existing Windows-only opt-in sampling, CSV and animated chart remain unchanged.
+
+Run `python -m unittest -v` to include the new workspace tests. Native OS limitations from v0.2 still apply.

@@ -1,6 +1,7 @@
 from common import *
 import sqlite3, time, datetime as dt, csv, sys
 from features import foreground_app, Sampler, totals, safe_csv
+from workspace import minutes, project_summary, goal_progress, streak
 
 DB=Path.home()/'.grid-track'/'activity.sqlite3'
 class Store:
@@ -31,10 +32,16 @@ def duration(seconds):
 
 class App(Shell):
     def __init__(self,store=None):
-        super().__init__('GRID / TRACK','03 / DEVELOPER PRODUCTIVITY   •   V0.2 / PRIVATE')
+        super().__init__('GRID / TRACK','03 / DEVELOPER PRODUCTIVITY   •   V0.3 / PRIVATE')
         self.store=store or Store(); self.start=None; self.wall=None; self.kind=None; self.project_name=None; self.limit=0; self.sampler=Sampler(); self.auto=tk.BooleanVar(value=False); self.git_metric='Choose repository'; self.animation=None
-        self.button(self.bar,'Choose Git repo',lambda:self.choose(self.refresh)); self.button(self.bar,'Start coding',lambda:self.begin('Coding')); self.button(self.bar,'25-min focus',lambda:self.begin('Focus')); self.button(self.bar,'Stop / save',self.stop); self.button(self.bar,'Export CSV',self.export)
+        self.button(self.bar,'Choose Git repo',lambda:self.choose(self.refresh)); self.button(self.bar,'Start coding',lambda:self.begin('Coding')); self.button(self.bar,'Start focus',lambda:self.begin('Focus')); self.button(self.bar,'Stop / save',self.stop); self.button(self.bar,'Export CSV',self.export)
         options=tk.Frame(self.body,bg=BG); options.pack(fill='x'); ttk.Label(options,text='Project').pack(side='left'); self.project=ttk.Entry(options); self.project.insert(0,'General'); self.project.pack(side='left',padx=10,fill='x',expand=True)
+        goals=tk.Frame(self.body,bg=BG); goals.pack(fill='x',pady=4)
+        ttk.Label(goals,text='Focus minutes').pack(side='left'); self.focus_minutes=ttk.Entry(goals,width=5); self.focus_minutes.insert(0,'25'); self.focus_minutes.pack(side='left',padx=6)
+        ttk.Label(goals,text='Daily goal minutes').pack(side='left'); self.goal_minutes=ttk.Entry(goals,width=6); self.goal_minutes.insert(0,'120'); self.goal_minutes.pack(side='left',padx=6)
+        self.button(goals,'Apply goal',lambda:self.refresh(False)); self.button(goals,'Project report',self.project_report)
+        self.goal_label=tk.Label(self.body,bg=BG,fg=INK,anchor='w'); self.goal_label.pack(fill='x')
+        self.goal_bar=ttk.Progressbar(self.body,maximum=100); self.goal_bar.pack(fill='x')
         privacy=tk.Frame(self.body,bg=BG); privacy.pack(fill='x',pady=(6,0))
         self.auto_btn=ttk.Checkbutton(privacy,text='Track foreground apps (opt-in, Windows)',variable=self.auto,command=self.toggle_auto); self.auto_btn.pack(side='left')
         if sys.platform!='win32': self.auto_btn.state(['disabled'])
@@ -47,7 +54,8 @@ class App(Shell):
         self.log.pack(fill='both',expand=True); self.root.protocol('WM_DELETE_WINDOW',self.close); self.refresh(); self.tick(); self.auto_tick()
     def begin(self,kind):
         if self.start is not None: raise ValueError('Stop the running session first.')
-        self.sampler.reset(); self.start=time.monotonic(); self.wall=dt.datetime.now(); self.kind=kind; self.project_name=self.project.get().strip() or 'General'; self.limit=1500 if kind=='Focus' else 0; self.note.set(kind.upper()+' / RUNNING'); self.clock.config(text=duration(self.limit))
+        limit=minutes(self.focus_minutes.get())*60 if kind=='Focus' else 0
+        self.sampler.reset(); self.start=time.monotonic(); self.wall=dt.datetime.now(); self.kind=kind; self.project_name=self.project.get().strip() or 'General'; self.limit=limit; self.note.set(kind.upper()+' / RUNNING'); self.clock.config(text=duration(self.limit))
     def stop(self):
         if self.start is None: return
         elapsed=int(time.monotonic()-self.start); self.store.add(self.wall,min(elapsed,self.limit) if self.limit else elapsed,self.project_name,self.kind); self.start=None; self.sampler.reset(); self.clock.config(text='00:00:00'); self.refresh(); self.note.set('SESSION SAVED')
@@ -87,7 +95,7 @@ class App(Shell):
         for stamp,secs,project,kind in self.rows:
             when=stamp[:10] if kind=='Application' else stamp[:19].replace('T',' ')
             self.log.insert('','end',values=(when,project,kind,duration(secs)))
-        self.animate_chart()
+        self.refresh_goal(); self.animate_chart()
     def animate_chart(self):
         if self.animation is not None: self.root.after_cancel(self.animation); self.animation=None
         def frame(i=1):
@@ -113,4 +121,15 @@ class App(Shell):
                 writer=csv.writer(f); writer.writerow(['start','seconds','project','kind']); writer.writerows([safe_csv(v) for v in row] for row in self.store.week())
             self.note.set('EXPORTED / '+path)
     def close(self): self.auto.set(False); self.sampler.reset(); self.stop(); self.store.close(); self.root.destroy()
+    def refresh_goal(self):
+        try: done,target,fraction=goal_progress(self.rows,self.goal_minutes.get())
+        except ValueError as e:
+            self.goal_label.config(text=str(e)); self.goal_bar['value']=0; return
+        self.goal_bar['value']=fraction*100
+        self.goal_label.config(text=f'DAILY GOAL  {duration(done)} / {duration(target)}  |  {fraction*100:.0f}%   |   Active days in a row (max 7): {streak(self.rows)}')
+    def project_report(self):
+        rows=project_summary(self.store.week())
+        w=tk.Toplevel(self.root); w.title('GRID / PROJECT REPORT'); w.geometry('650x400')
+        t=self.text(w); t.pack(fill='both',expand=True)
+        self.output(t,'LAST 7 DAYS / MANUAL SESSIONS ONLY\n\n'+'\n'.join(f'{p}: {duration(total)} total / {duration(focus)} focus / {count} sessions' for p,total,focus,count in rows) if rows else 'No manual sessions in the last 7 days.')
 if __name__=='__main__': App().run()
