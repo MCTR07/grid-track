@@ -1,13 +1,14 @@
-# GRID / TRACK
+# GRID / TRACK v0.2
 
-Private developer productivity dashboard with a manual coding stopwatch, 25-minute focus countdown, rolling seven-day chart and local Git commit count.
+Private, Nothing-inspired productivity dashboard. Python 3.10+ with Tkinter. Run python app.py or double-click start-windows.bat. Git on PATH for optional commit metrics.
 
-## Run
-Install Python 3.10+ with Tkinter. Git on PATH is required for optional repository metrics. Double-click `start-windows.bat` or run `python app.py`. Linux may require `python3-tk`.
+## New
+- Optional Windows foreground app time sampling every 5 seconds. Explicit opt-in each launch; disabled by default. Records executable basenames and approximate daily totals locally, not titles, URLs, file paths, keystrokes or screenshots. Skips idle periods (60-second threshold), interrupted sampling gaps, app transitions and manual sessions. Sampling estimates time, not exact active coding time; all applications may be counted. Protected processes may be unavailable.
+- Separate today and rolling 7-day manual/focus/app time; animated stacked daily chart.
+- Clear automatic app history independently of manual sessions; export weekly CSV.
+- Existing manual coding timer, 25-minute focus countdown, Git commit metric and SQLite storage retained.
 
-Enter a project name and start coding or a focus session. Stop/save records elapsed time; completed focus sessions save automatically. Choose a repository to see commits across all local refs and all authors in the last seven calendar days. Export saved weekly sessions as CSV.
-
-SQLite storage: `~/.grid-track/activity.sqlite3`. No analytics service, account, keystroke monitoring, automatic activity detection or network calls. Time is manually tracked, not measured from editor or application usage. A session is assigned to its starting day. Closing normally saves a running session; a crash can lose unsaved time. Git metric is repository activity, not a measure of your individual contributions.
+Automatic tracking is Windows-only, only runs while the app is open, and is not installed as a background service. Native Windows sensor behavior is unverified; Linux/macOS support manual timers and analytics. No network requests. Local database at ~/.grid-track/activity.sqlite3. Clear app history removes app records from the active database, not from prior exports or backups. The sampling interval is approximate; sleep/long gaps are discarded. Manual sessions are assigned to their starting day; focus is included in manual time, not added again. Git counts all refs/all authors.
 
 ## Tests
-`python -m unittest -v`. Storage, duration and commit count tested. GUI launch tested under Linux/Xvfb; Windows and macOS are not yet verified.
+python -m unittest -v. New tests cover sampler timing, idle/disabled behavior, totals and CSV escaping. Windows foreground API has not been tested on a native Windows system.
